@@ -26,19 +26,15 @@ def search_relevant_code(
     issue_description: str,
     file_paths: list[str],
 ) -> list[dict]:
-    """
-    Search repository files for code relevant to an issue.
-    """
+    """Search repository files for code relevant to an issue."""
 
     root = Path(repository_path)
-
     issue_text = f"{issue_title} {issue_description}"
     keywords = extract_keywords(issue_text)
 
     results = []
 
     for relative_path in file_paths:
-
         file_path = root / relative_path
 
         if not file_path.is_file():

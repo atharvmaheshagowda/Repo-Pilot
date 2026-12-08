@@ -50,7 +50,16 @@ def detect_languages(file_paths: list[str]) -> dict[str, int]:
     return dict(sorted(language_counts.items()))
 
 
+
 def find_python_files(file_paths: list[str]) -> list[str]:
+    """Return Python files while preserving their original order."""
+
+    return [
+        file_path
+        for file_path in file_paths
+        if Path(file_path).suffix.lower() == ".py"
+    ]
+
     """
     Find all Python files in the repository.
 
