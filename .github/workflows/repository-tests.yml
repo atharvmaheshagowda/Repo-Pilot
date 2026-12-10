@@ -1,0 +1,108 @@
+
+name: RepoPilot Isolated Python Tests
+
+run-name: RepoPilot tests - ${{ inputs.repository }} - ${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Public GitHub Python repository (owner/repository)"
+        required: true
+        type: string
+
+      ref:
+        description: "Branch or commit to test"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-tests:
+    name: Execute Python Repository Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Validate repository input
+        shell: bash
+        env:
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+        run: |
+          if [[ ! "$TARGET_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "Invalid repository format. Expected owner/repository."
+            exit 1
+          fi
+
+      - name: Checkout target repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          path: workspace
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies and execute tests
+        id: test
+        working-directory: workspace
+        shell: bash
+        run: |
+          set +e
+
+          (
+            set -e
+
+            python -m pip install --upgrade pip
+
+            if [ -f requirements.txt ]; then
+              python -m pip install -r requirements.txt
+            elif [ -f pyproject.toml ] || [ -f setup.py ]; then
+              python -m pip install -e .
+            fi
+
+            python -m pip install pytest
+            python -m pytest -v
+          ) > ../stdout.log 2> ../stderr.log
+
+          EXIT_CODE=$?
+
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            PASSED=true
+          else
+            PASSED=false
+          fi
+
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          echo "passed=$PASSED" >> "$GITHUB_OUTPUT"
+
+          printf '{"passed":%s,"exit_code":%s}\n' \
+            "$PASSED" "$EXIT_CODE" > ../result.json
+
+          echo "Python test execution finished with exit code: $EXIT_CODE"
+          exit "$EXIT_CODE"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repopilot-test-results
+          path: |
+            stdout.log
+            stderr.log
+            result.json
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Report test result
+        if: always()
+        run: |
+          echo "Test passed: ${{ steps.test.outputs.passed }}"
+          echo "Exit code: ${{ steps.test.outputs.exit_code }}"
