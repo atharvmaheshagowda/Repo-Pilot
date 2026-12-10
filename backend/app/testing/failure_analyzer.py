@@ -13,13 +13,12 @@ class FailureAnalysis(BaseModel):
     correction_context: str = ""
 
 
-def analyze_test_failure(
-    test_result: TestResult,
-) -> FailureAnalysis:
-    """
-    Analyze test output and prepare useful context
-    for the code correction process.
-    """
+MAX_ERROR_LINES = 30
+MAX_ERROR_OUTPUT_LENGTH = 6000
+
+
+def analyze_test_failure(test_result: TestResult) -> FailureAnalysis:
+    """Analyze failed test output and prepare correction context."""
 
     if test_result.passed and test_result.exit_code == 0:
         return FailureAnalysis(
@@ -29,18 +28,18 @@ def analyze_test_failure(
 
     output = "\n".join(
         part
-        for part in [
-            test_result.stderr,
-            test_result.stdout,
-        ]
+        for part in [test_result.stderr, test_result.stdout]
         if part.strip()
     )
 
     if not output:
         output = (
-            f"Tests failed with exit code "
-            f"{test_result.exit_code}, but no error output was captured."
+            f"Tests failed with exit code {test_result.exit_code}, "
+            "but no error output was captured."
         )
+
+    # Limit total output before extracting useful lines.
+    output = output[-MAX_ERROR_OUTPUT_LENGTH:]
 
     lines = [
         line.strip()
@@ -48,7 +47,7 @@ def analyze_test_failure(
         if line.strip()
     ]
 
-    error_details = lines[-30:]
+    error_details = lines[-MAX_ERROR_LINES:]
 
     correction_context = (
         "The generated code patch did not pass the tests.\n\n"

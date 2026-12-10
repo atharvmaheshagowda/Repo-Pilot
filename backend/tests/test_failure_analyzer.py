@@ -1,6 +1,4 @@
 
-import pytest
-
 from backend.app.testing.models import TestResult
 from backend.app.testing.failure_analyzer import (
     analyze_test_failure,
@@ -62,3 +60,35 @@ def test_correction_context_contains_exit_code():
     analysis = analyze_test_failure(result)
 
     assert "Exit code: 2" in analysis.correction_context
+
+
+def test_failure_output_is_limited_to_30_lines():
+    output = "\n".join(f"Error line {i}" for i in range(1, 51))
+
+    result = TestResult(
+        passed=False,
+        exit_code=1,
+        stdout=output,
+        stderr="",
+    )
+
+    analysis = analyze_test_failure(result)
+
+    assert len(analysis.error_details) <= 30
+    assert "Error line 50" in analysis.correction_context
+
+
+def test_failure_output_is_limited_to_6000_characters():
+    output = "A" * 10000
+
+    result = TestResult(
+        passed=False,
+        exit_code=1,
+        stdout=output,
+        stderr="",
+    )
+
+    analysis = analyze_test_failure(result)
+
+    assert len(analysis.error_details) <= 30
+    assert len("\n".join(analysis.error_details)) <= 6000

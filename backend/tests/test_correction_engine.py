@@ -84,6 +84,7 @@ def test_workflow_succeeds_on_first_attempt():
 def test_workflow_corrects_failed_patch():
     generator_calls = []
     test_calls = []
+    published_refs = []
     refreshed_contexts = []
 
     def fake_generator(issue, context):
@@ -98,6 +99,11 @@ def test_workflow_corrects_failed_patch():
 
         return successful_test()
 
+    def fake_publisher(files, explanation):
+        commit_ref = f"commit-{len(published_refs) + 1:03d}"
+        published_refs.append(commit_ref)
+        return commit_ref
+
     def fake_context_refresher():
         refreshed_contexts.append(True)
         return {"relevant_files": [{"path": "login.py"}]}
@@ -110,7 +116,7 @@ def test_workflow_corrects_failed_patch():
         repository_context={"relevant_files": []},
         patch_generator=fake_generator,
         patch_applier=lambda diff: ["login.py"],
-        publish_patch=successful_publisher,
+        publish_patch=fake_publisher,
         test_runner=fake_runner,
         context_refresher=fake_context_refresher,
     )
@@ -122,7 +128,8 @@ def test_workflow_corrects_failed_patch():
     assert len(refreshed_contexts) == 1
 
     assert "TEST FAILURE OUTPUT" in generator_calls[1]
-    assert test_calls == ["abc123", "abc123"]
+    assert published_refs == ["commit-001", "commit-002"]
+    assert test_calls == ["commit-001", "commit-002"]
 
 
 def test_workflow_stops_after_three_corrections():
@@ -212,7 +219,6 @@ def test_workflow_rejects_patch_application_failure():
             context_refresher=empty_context_refresher,
         )
 
-    # Publishing must not happen if patch application fails.
     assert publish_calls == []
 
 
