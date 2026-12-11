@@ -1,74 +1,123 @@
 
-# RepoPilot - Module Contracts
+# RepoPilot - Module Communication Contracts
 
-All modules communicate through clearly defined inputs and outputs.
+Version: 1.0
 
-## 1. GitHub Integration - Pranav
+These contracts define how the project modules exchange information.
+All modules should use Python type hints and structured data.
 
-Input:
-- Repository URL
-- GitHub issue number
-
-Output:
-- Repository URL
-- Issue number
-- Issue title
-- Issue description
-- Issue labels
-
-## 2. Repository Intelligence - Rakshit
+## 1. GitHub Integration (Pranav)
 
 Input:
-- Local repository path
-- Issue title
-- Issue description
+- repository_url: string
+- issue_number: integer
 
-Output:
-- Relevant file paths
-- Relevant code snippets
-- Function and class names
-- Relevance explanations
+Output: IssueData
 
-## 3. Code Generation - Prajwal
-
-Input:
-- Issue details
-- Repository context
-- Coding instructions
-
-Output:
-- Proposed unified diff
-- Change explanation
-- Changed file list
-
-## 4. Testing - Prajwal
-
-Input:
-- Local repository path
-- Applied code changes
-- Test command
-
-Output:
-- Test status
-- Exit code
-- Standard output
-- Standard error
-
-## 5. Agent Orchestration - Atharv
+Fields:
+- repository_url: string
+- issue_number: integer
+- title: string
+- description: string
+- labels: list[string]
+- issue_url: string
 
 Responsibilities:
-- Manage shared workflow state
-- Coordinate module execution
-- Route between workflow steps
-- Handle bounded retries
-- Request human approval
-- Coordinate pull request creation
+- Fetch GitHub issues.
+- Read issue metadata.
+- Create working branches.
+- Commit and push changes.
+- Create pull requests.
 
-## Important Rules
+## 2. Repository Intelligence (Rakshit)
+
+Input:
+- repository_path: string
+- issue_title: string
+- issue_description: string
+
+Output: RepositoryContext
+
+Fields:
+- relevant_files: list[RelevantFile]
+- summary: string
+
+RelevantFile:
+- path: string
+- relevant_symbols: list[string]
+- code_snippet: string
+- relevance_reason: string
+
+Responsibilities:
+- Scan repository files.
+- Detect programming languages.
+- Index Python files.
+- Extract classes and functions using AST.
+- Find relevant code for an issue.
+- Return ranked repository context.
+
+## 3. Code Generation (Prajwal)
+
+Input:
+- issue_data: IssueData
+- repository_context: RepositoryContext
+
+Output: CodePatch
+
+Fields:
+- unified_diff: string
+- explanation: string
+- changed_files: list[string]
+
+Responsibilities:
+- Generate code changes.
+- Validate unified diffs.
+- Apply patches safely.
+
+## 4. Testing (Prajwal)
+
+Input:
+- repository_path: string
+- test_command: string
+
+Output: TestResult
+
+Fields:
+- passed: boolean
+- exit_code: integer
+- stdout: string
+- stderr: string
+
+Responsibilities:
+- Run tests inside an isolated environment.
+- Capture execution logs.
+- Diagnose test failures.
+- Support bounded correction attempts.
+
+## 5. Agent Orchestration (Atharv)
+
+Responsibilities:
+- Maintain shared workflow state.
+- Coordinate module execution.
+- Control workflow transitions.
+- Handle failures and retries.
+- Request human approval.
+- Trigger pull request creation after approval.
+
+## 6. Shared Development Rules
 
 - Use Python type hints.
+- Use Pydantic models for shared data structures.
 - Keep module responsibilities separate.
-- Do not hardcode API keys or tokens.
-- Return structured data rather than unstructured text wherever possible.
-- Raise meaningful exceptions.
-- Do not automatically merge pull requests.
+- Use meaningful exceptions.
+- Never hardcode credentials or API tokens.
+- Never execute untrusted repository code on the host.
+- Use isolated execution for tests.
+- Never automatically merge pull requests.
+
+## 7. Integration Principle
+
+Each module should work independently first.
+
+Once a module is functional, expose a clearly defined Python interface.
+The orchestration layer will connect the modules using these contracts.
